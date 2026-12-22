@@ -17,20 +17,26 @@
 # print("executed")
 
 
+import os
+from dotenv import load_dotenv
 import psycopg2
+
+# Load environment variables
+load_dotenv()
 
 def get_connection():
     connection = psycopg2.connect(
-        host="postgre-sample-suryasaisree7-98cd.b.aivencloud.com",
-        password="AVNS_d1RK8AZr2pjymDG31pf",
-        user="avnadmin",
-        database="defaultdb",
-        port=21525,
-        sslmode="require"
+        host=os.getenv("HOST"),
+        password=os.getenv("PASSWORD"),
+        user=os.getenv("USER"),
+        database=os.getenv("DATABASE"),
+        port=os.getenv("PORT")
     )
+
     return connection
 
 print("Connected to DB cloud")
+
 
 # connection = get_connection()
 # cursor = connection.cursor()
