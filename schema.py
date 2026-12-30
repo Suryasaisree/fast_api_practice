@@ -15,6 +15,7 @@ class Employee_model(BaseModel):
     department: str 
     salary: int 
     mobile: str
+    profile_pic: str
 
 class Update_Employee(BaseModel):
     name: str | None = None 

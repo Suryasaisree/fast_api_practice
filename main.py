@@ -1,74 +1,169 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, HTTPException, UploadFile, File, Form
+from db import connection
+import cloudinary
+import cloudinary.uploader
+import os
+from dotenv import load_dotenv
 
-from db import get_connection
+load_dotenv()
 
-from schema import Employee_model, Update_Employee
+cloudinary.config(
+    cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
+    api_key=os.getenv("CLOUDINARY_API_KEY"),
+    api_secret=os.getenv("CLOUDINARY_API_SECRET"),
+    secure=True
+)
 
 app = FastAPI()
 
+# HOME
 @app.get("/")
 def default():
-    return {"msg":"Welcome to Employee Management App!"}
+    return {"msg": "WELCOME TO EMPLOYEE MANAGEMENT APP!!"}
 
-@app.get("/all_employees")
-def all_employees():
-    connection = get_connection()
-    cursor= connection.cursor()
+
+# GET ALL EMPLOYEES
+@app.get("/all_employees/")
+def all_emp():
+
+    cursor = connection.cursor()
+
     try:
-        cursor.execute("select * from employees")
+        cursor.execute("SELECT * FROM employees")
         data = cursor.fetchall()
-        return {"msg":"all employees","Employees": data}
+
+        return {"employees": data}
+
     finally:
         cursor.close()
-        connection.close()
-    
 
-@app.post("/add_employees")
-def add_employee(emp: Employee_model):
-    connection = get_connection()
+
+# ADD EMPLOYEE WITH PROFILE PIC
+@app.post("/add_emp/")
+async def add_employee(
+    emp_id: int = Form(...),
+    name: str = Form(...),
+    department: str = Form(...),
+    salary: int = Form(...),
+    mob: str = Form(...),
+    profile_pic: UploadFile = File(...)
+):
+
     cursor = connection.cursor()
+
     try:
-        emp = dict(emp)
-        cursor.execute("insert into employees values (%s,%s,%s,%s,%s)",[emp["emp_id"],emp["name"],emp["department"],emp["salary"],emp["mobile"]])
+        print("STEP 1: Starting image upload")
+
+        result = cloudinary.uploader.upload(
+            profile_pic.file,
+            folder="employee_profiles",
+            resource_type="image"
+        )
+
+        print("STEP 2: Image uploaded successfully")
+
+        image_url = result["secure_url"]
+
+        cursor.execute(
+            """
+            INSERT INTO employees
+            (emp_id, name, department, salary, mob, profile_pic)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            [
+                emp_id,
+                name,
+                department,
+                salary,
+                mob,
+                image_url
+            ]
+        )
+
+        print("STEP 3: Employee inserted into PostgreSQL")
+
         connection.commit()
-        return {"msg":"employee created","data": emp}
+
+        print("STEP 4: Transaction committed")
+
+        return {
+            "msg": "Employee created successfully",
+            "profile_pic": image_url
+        }
+
+    except Exception as e:
+        connection.rollback()
+
+        print("ERROR OCCURRED:", repr(e))
+
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
+
     finally:
         cursor.close()
-        connection.close()
+        await profile_pic.close()
 
-@app.patch("/update_employees")
-def update_employee(emp: Update_Employee):
-    connection = get_connection()
+# UPDATE EMPLOYEE
+@app.patch("/update_emp/")
+def update_emp(
+    mob: str = Form(...),
+    salary: float = Form(...)
+):
+
     cursor = connection.cursor()
-    try:
-        emp = emp.model_dump(exclude_unset=True)
-        if "salary" in emp:
-            cursor.execute("update employees set salary = %s where mobile = %s",[emp["salary"],emp["mobile"]])
-        if "department" in emp:
-            cursor.execute("update employees set department = %s where mobile = %s",[emp["department"],emp["mobile"]])
-        if "name" in emp:
-            cursor.execute("update employees set name = %s where mobile = %s", [emp["name"], emp["mobile"]])
 
-        connection.commit()
-        return {"msg":"employee updated successfully", "data": emp}
-    finally:
-        cursor.close()
-        connection.close()
-
-@app.delete("/delete_employees/{mobile}")
-def delete_employee(mobile: str):
-
-    connection = get_connection()
-    cursor = connection.cursor()
     try:
         cursor.execute(
-            "delete from employees where mobile = %s",[mobile]
+            "UPDATE employees SET salary=%s WHERE mob=%s",
+            [salary, mob]
         )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Employee not found"
+            )
+
         connection.commit()
-        return {"msg": "Employee deleted successfully"}
+
+        return {"msg": "emp updated"}
+
+    except Exception:
+        connection.rollback()
+        raise
+
     finally:
         cursor.close()
-        connection.close()
 
 
+# DELETE EMPLOYEE
+@app.delete("/delete_emp/{mob}")
+def delete_emp(mob: str):
 
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM employees WHERE mob=%s",
+            [mob]
+        )
+
+        if cursor.rowcount == 0:
+            raise HTTPException(
+                status_code=404,
+                detail="Employee not found"
+            )
+
+        connection.commit()
+
+        return {"msg": "emp deleted"}
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        cursor.close()

@@ -1,22 +1,3 @@
-# import mysql.connector
-
-# def get_connection():
-#     connection = mysql.connector.connect(
-#     host = "localhost",
-#     password = "Sqluser@9493",
-#     user = "root",
-#     database = "api_db",
-#     port = 3306
-#     )
-#     return connection
-
-# cursor = connection.cursor()
-# cursor.execute("select * from employees")
-# rows = cursor.fetchall()
-# print(rows)
-# print("executed")
-
-
 import os
 from dotenv import load_dotenv
 import psycopg2
@@ -24,8 +5,7 @@ import psycopg2
 # Load environment variables
 load_dotenv()
 
-def get_connection():
-    connection = psycopg2.connect(
+connection = psycopg2.connect(
         host=os.getenv("HOST"),
         password=os.getenv("PASSWORD"),
         user=os.getenv("USER"),
@@ -33,7 +13,9 @@ def get_connection():
         port=os.getenv("PORT")
     )
 
-    return connection
+
+
+print("Connected to cloud")
 
 print("Connected to DB cloud")
 
@@ -51,7 +33,11 @@ print("Connected to DB cloud")
 #     )
 # """)
 
+# cursor.execute("alter table employees rename column mobile to mob")
+# cursor.execute("alter table employees add column profile_pic varchar(200)")
+
 # connection.commit()
+# print("table updated")
 
 
 # print("Employees table created successfully")
